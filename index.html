@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="author" content="MrMidnight">
+  <title>Minesweeper · MrMidnight</title>
+  <style>
+    :root {
+      --bg: #1a1d23;
+      --panel: #252930;
+      --border: #3d4450;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --accent: #4caf50;
+      --danger: #e53935;
+      --cell: #3a4049;
+      --cell-hover: #454c57;
+      --cell-revealed: #2d323a;
+      --mine: #c62828;
+      --flag: #ffb300;
+      --n1: #42a5f5;
+      --n2: #66bb6a;
+      --n3: #ef5350;
+      --n4: #7e57c2;
+      --n5: #8d6e63;
+      --n6: #26a69a;
+      --n7: #212121;
+      --n8: #78909c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 1rem;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      letter-spacing: 0.02em;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1rem;
+    }
+
+    .controls label {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    select, button {
+      font: inherit;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text);
+      padding: 0.4rem 0.75rem;
+      cursor: pointer;
+    }
+
+    select:hover, button:hover {
+      background: var(--cell-hover);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: #388e3c;
+      color: #fff;
+      font-weight: 500;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.1);
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: fit-content;
+      min-width: 200px;
+      padding: 0.6rem 1rem;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .status-bar .face {
+      font-size: 1.5rem;
+      line-height: 1;
+      padding: 0 0.5rem;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+    }
+
+    .status-bar .face:hover {
+      transform: scale(1.1);
+    }
+
+    .board-wrap {
+      display: inline-block;
+      padding: 4px;
+      background: var(--border);
+      border-radius: 4px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .board {
+      display: grid;
+      gap: 0;
+      background: var(--border);
+    }
+
+    .cell {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: var(--cell);
+      border: none;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.05s;
+    }
+
+    .cell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow:
+        inset 2px 2px 0 rgba(255, 255, 255, 0.12),
+        inset -2px -2px 0 rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+    }
+
+    .cell:hover:not(.revealed):not(.flagged) {
+      background: var(--cell-hover);
+    }
+
+    .cell.revealed {
+      background: var(--cell-revealed);
+      cursor: default;
+    }
+
+    .cell.revealed::before {
+      box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.15);
+    }
+
+    .cell.flagged::after {
+      content: "🚩";
+      font-size: 0.75rem;
+    }
+
+    .cell.mine.revealed::after {
+      content: "💣";
+      font-size: 0.75rem;
+    }
+
+    .cell.mine.wrong-flag::after {
+      content: "❌";
+      font-size: 0.7rem;
+    }
+
+    .cell.n1 { color: var(--n1); }
+    .cell.n2 { color: var(--n2); }
+    .cell.n3 { color: var(--n3); }
+    .cell.n4 { color: var(--n4); }
+    .cell.n5 { color: var(--n5); }
+    .cell.n6 { color: var(--n6); }
+    .cell.n7 { color: var(--n7); }
+    .cell.n8 { color: var(--n8); }
+
+    .message {
+      margin-top: 1rem;
+      min-height: 1.5rem;
+      font-size: 0.95rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .message.win { color: var(--accent); }
+    .message.lose { color: var(--danger); }
+
+    .credit {
+      margin-top: 1.25rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+
+    .credit a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .credit a:hover {
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    @media (max-width: 480px) {
+      .cell {
+        width: 24px;
+        height: 24px;
+        font-size: 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Minesweeper</h1>
+
+  <div class="controls">
+    <label>
+      Difficulty
+      <select id="difficulty">
+        <option value="beginner">Beginner (9×9, 10 mines)</option>
+        <option value="intermediate">Intermediate (16×16, 40 mines)</option>
+        <option value="expert">Expert (16×30, 99 mines)</option>
+      </select>
+    </label>
+    <button type="button" class="primary" id="newGame">New game</button>
+  </div>
+
+  <div class="status-bar" id="statusBar">
+    <span id="mineCount">010</span>
+    <button type="button" class="face" id="face" title="New game">🙂</button>
+    <span id="timer">000</span>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board" role="grid"></div>
+  </div>
+
+  <p class="message" id="message">Left click to reveal, right click to flag. Your first click is always safe.</p>
+
+  <p class="credit">by <a href="https://github.com/MrMidnight-dev" target="_blank" rel="noopener noreferrer">MrMidnight</a></p>
+
+  <script>
+    const DIFFICULTY = {
+      beginner: { rows: 9, cols: 9, mines: 10 },
+      intermediate: { rows: 16, cols: 16, mines: 40 },
+      expert: { rows: 16, cols: 30, mines: 99 },
+    };
+
+    const FACES = { idle: "🙂", win: "😎", lose: "😵", think: "😮" };
+
+    let rows, cols, mineCount;
+    let grid = [];
+    let revealed = 0;
+    let flags = 0;
+    let gameOver = false;
+    let firstClick = true;
+    let timerId = null;
+    let seconds = 0;
+
+    const boardEl = document.getElementById("board");
+    const mineCountEl = document.getElementById("mineCount");
+    const timerEl = document.getElementById("timer");
+    const faceEl = document.getElementById("face");
+    const messageEl = document.getElementById("message");
+    const difficultyEl = document.getElementById("difficulty");
+
+    function pad3(n) {
+      return String(Math.max(0, Math.min(999, n))).padStart(3, "0");
+    }
+
+    function idx(r, c) {
+      return r * cols + c;
+    }
+
+    function neighbors(r, c) {
+      const list = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) list.push([nr, nc]);
+        }
+      }
+      return list;
+    }
+
+    function stopTimer() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      seconds = 0;
+      timerEl.textContent = pad3(0);
+      timerId = setInterval(() => {
+        seconds++;
+        timerEl.textContent = pad3(seconds);
+        if (seconds >= 999) stopTimer();
+      }, 1000);
+    }
+
+    function updateMineDisplay() {
+      mineCountEl.textContent = pad3(mineCount - flags);
+    }
+
+    function setFace(state) {
+      faceEl.textContent = FACES[state] || FACES.idle;
+    }
+
+    function setMessage(text, className = "") {
+      messageEl.textContent = text;
+      messageEl.className = "message" + (className ? " " + className : "");
+    }
+
+    function createEmptyGrid() {
+      grid = Array.from({ length: rows * cols }, () => ({
+        mine: false,
+        adjacent: 0,
+        state: "hidden",
+      }));
+      revealed = 0;
+      flags = 0;
+      gameOver = false;
+      firstClick = true;
+    }
+
+    function placeMines(safeR, safeC) {
+      const safeZone = new Set([idx(safeR, safeC)]);
+      for (const [nr, nc] of neighbors(safeR, safeC)) {
+        safeZone.add(idx(nr, nc));
+      }
+
+      let placed = 0;
+      while (placed < mineCount) {
+        const i = Math.floor(Math.random() * rows * cols);
+        if (grid[i].mine || safeZone.has(i)) continue;
+        grid[i].mine = true;
+        placed++;
+      }
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i = idx(r, c);
+          if (grid[i].mine) continue;
+          let count = 0;
+          for (const [nr, nc] of neighbors(r, c)) {
+            if (grid[idx(nr, nc)].mine) count++;
+          }
+          grid[i].adjacent = count;
+        }
+      }
+    }
+
+    function renderBoard() {
+      boardEl.style.gridTemplateColumns = `repeat(${cols}, 28px)`;
+      boardEl.innerHTML = "";
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "cell";
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.setAttribute("aria-label", `Cell ${r + 1}, ${c + 1}`);
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function getCellEl(r, c) {
+      return boardEl.children[idx(r, c)];
+    }
+
+    function updateCellUI(r, c) {
+      const i = idx(r, c);
+      const data = grid[i];
+      const el = getCellEl(r, c);
+
+      el.className = "cell";
+      el.textContent = "";
+
+      if (data.state === "flagged") {
+        el.classList.add("flagged");
+        return;
+      }
+
+      if (data.state !== "revealed") return;
+
+      el.classList.add("revealed");
+
+      if (data.mine) {
+        el.classList.add("mine");
+        return;
+      }
+
+      if (data.adjacent > 0) {
+        el.textContent = data.adjacent;
+        el.classList.add("n" + data.adjacent);
+      }
+    }
+
+    function reveal(r, c) {
+      if (gameOver) return;
+      const i = idx(r, c);
+      const data = grid[i];
+
+      if (data.state === "revealed" || data.state === "flagged") return;
+
+      if (firstClick) {
+        firstClick = false;
+        placeMines(r, c);
+        startTimer();
+      }
+
+      data.state = "revealed";
+      revealed++;
+      updateCellUI(r, c);
+
+      if (data.mine) {
+        endGame(false);
+        return;
+      }
+
+      if (data.adjacent === 0) {
+        const queue = [[r, c]];
+        const seen = new Set([i]);
+
+        while (queue.length) {
+          const [cr, cc] = queue.shift();
+          for (const [nr, nc] of neighbors(cr, cc)) {
+            const ni = idx(nr, nc);
+            if (seen.has(ni)) continue;
+            seen.add(ni);
+            const nData = grid[ni];
+            if (nData.state !== "hidden") continue;
+
+            nData.state = "revealed";
+            revealed++;
+            updateCellUI(nr, nc);
+
+            if (nData.adjacent === 0) queue.push([nr, nc]);
+          }
+        }
+      }
+
+      if (revealed === rows * cols - mineCount) {
+        endGame(true);
+      }
+    }
+
+    function toggleFlag(r, c) {
+      if (gameOver || firstClick) return;
+      const i = idx(r, c);
+      const data = grid[i];
+
+      if (data.state === "revealed") return;
+
+      if (data.state === "flagged") {
+        data.state = "hidden";
+        flags--;
+      } else {
+        data.state = "flagged";
+        flags++;
+      }
+
+      updateCellUI(r, c);
+      updateMineDisplay();
+    }
+
+    function chord(r, c) {
+      if (gameOver || firstClick) return;
+      const i = idx(r, c);
+      const data = grid[i];
+      if (data.state !== "revealed" || data.adjacent === 0) return;
+
+      let flagCount = 0;
+      for (const [nr, nc] of neighbors(r, c)) {
+        if (grid[idx(nr, nc)].state === "flagged") flagCount++;
+      }
+
+      if (flagCount !== data.adjacent) return;
+
+      for (const [nr, nc] of neighbors(r, c)) {
+        const nData = grid[idx(nr, nc)];
+        if (nData.state === "hidden") reveal(nr, nc);
+      }
+    }
+
+    function endGame(won) {
+      gameOver = true;
+      stopTimer();
+      setFace(won ? "win" : "lose");
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i = idx(r, c);
+          const data = grid[i];
+          const el = getCellEl(r, c);
+
+          if (data.mine) {
+            data.state = "revealed";
+            el.className = "cell revealed mine";
+            el.textContent = "";
+          } else if (data.state === "flagged" && !data.mine) {
+            el.classList.add("wrong-flag");
+          }
+        }
+      }
+
+      if (won) {
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const data = grid[idx(r, c)];
+            if (data.mine && data.state !== "flagged") {
+              data.state = "flagged";
+              flags++;
+              updateCellUI(r, c);
+            }
+          }
+        }
+        updateMineDisplay();
+        setMessage(`You win in ${seconds} seconds!`, "win");
+      } else {
+        setMessage("Boom! Click 🙂 to start a new game.", "lose");
+      }
+    }
+
+    function newGame() {
+      stopTimer();
+      const diff = DIFFICULTY[difficultyEl.value];
+      rows = diff.rows;
+      cols = diff.cols;
+      mineCount = diff.mines;
+
+      createEmptyGrid();
+      renderBoard();
+      updateMineDisplay();
+      timerEl.textContent = pad3(0);
+      setFace("idle");
+      setMessage("Left click to reveal, right click to flag. Your first click is always safe.");
+    }
+
+    boardEl.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    boardEl.addEventListener("mousedown", (e) => {
+      if (gameOver) return;
+      if (e.button === 0 && !firstClick) setFace("think");
+    });
+
+    boardEl.addEventListener("mouseup", () => {
+      if (!gameOver) setFace("idle");
+    });
+
+    boardEl.addEventListener("click", (e) => {
+      const cell = e.target.closest(".cell");
+      if (!cell) return;
+      const r = +cell.dataset.r;
+      const c = +cell.dataset.c;
+      reveal(r, c);
+    });
+
+    boardEl.addEventListener("contextmenu", (e) => {
+      const cell = e.target.closest(".cell");
+      if (!cell) return;
+      e.preventDefault();
+      const r = +cell.dataset.r;
+      const c = +cell.dataset.c;
+      toggleFlag(r, c);
+    });
+
+    boardEl.addEventListener("dblclick", (e) => {
+      const cell = e.target.closest(".cell");
+      if (!cell) return;
+      const r = +cell.dataset.r;
+      const c = +cell.dataset.c;
+      chord(r, c);
+    });
+
+    document.getElementById("newGame").addEventListener("click", newGame);
+    faceEl.addEventListener("click", newGame);
+    difficultyEl.addEventListener("change", newGame);
+
+    newGame();
+  </script>
+</body>
+</html>
